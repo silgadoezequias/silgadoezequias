@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Robot Saltando</title>
+  <style>
+    :root {
+      --cielo-1: #1e3c72;
+      --cielo-2: #2a5298;
+      --suelo: #3b2f2f;
+      --robot: #b0bec5;
+      --robot-oscuro: #78909c;
+      --ojo: #00e5ff;
+      --antena: #ff5252;
+      --obstaculo: #ff9800;
+      --obstaculo-oscuro: #e65100;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(180deg, var(--cielo-1), var(--cielo-2));
+      font-family: system-ui, sans-serif;
+      color: white;
+      overflow: hidden;
+      padding: 0 16px;
+    }
+
+    h1 { margin-bottom: 16px; text-shadow: 0 2px 8px rgba(0,0,0,.4); }
+
+    /* ===== MARCADOR ===== */
+    .marcador {
+      display: flex;
+      gap: 24px;
+      margin-bottom: 16px;
+      font-size: 18px;
+    }
+    .marcador b { font-size: 24px; font-variant-numeric: tabular-nums; }
+
+    /* ===== ESCENA ===== */
+    .escena {
+      position: relative;
+      width: min(700px, 100%);
+      height: 320px;
+      overflow: hidden;
+      border-radius: 12px;
+    }
+
+    .suelo {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 20px;
+      background: var(--suelo);
+    }
+
+    .sombra {
+      position: absolute;
+      bottom: 14px;
+      left: 60px;
+      width: 100px;
+      height: 14px;
+      background: rgba(0,0,0,.35);
+      border-radius: 50%;
+    }
+
+    /* ===== ROBOT ===== */
+    .robot {
+      position: absolute;
+      bottom: 20px;
+      left: 60px;
+      width: 100px;
+      transform-origin: bottom center;
+    }
+
+    .antena {
+      width: 4px;
+      height: 20px;
+      background: var(--robot-oscuro);
+      margin: 0 auto;
+      position: relative;
+    }
+    .antena::before {
+      content: "";
+      position: absolute;
+      top: -10px;
+      left: -6px;
+      width: 16px;
+      height: 16px;
+      background: var(--antena);
+      border-radius: 50%;
+      box-shadow: 0 0 12px var(--antena);
+      animation: parpadeo .5s infinite alternate;
+    }
+
+    .cabeza {
+      width: 80px;
+      height: 60px;
+      margin: 0 auto;
+      background: var(--robot);
+      border-radius: 12px;
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      padding: 0 12px;
+      border: 3px solid var(--robot-oscuro);
+    }
+
+    .ojo {
+      width: 16px;
+      height: 16px;
+      background: var(--ojo);
+      border-radius: 50%;
+      box-shadow: 0 0 10px var(--ojo);
+    }
+
+    .cuerpo {
+      width: 100px;
+      height: 70px;
+      margin: 6px auto 0;
+      background: var(--robot);
+      border-radius: 10px;
+      border: 3px solid var(--robot-oscuro);
+      position: relative;
+    }
+    .panel {
+      width: 40px;
+      height: 20px;
+      margin: 20px auto;
+      background: #263238;
+      border-radius: 4px;
+    }
+
+    .brazo {
+      position: absolute;
+      top: 8px;
+      width: 14px;
+      height: 50px;
+      background: var(--robot-oscuro);
+      border-radius: 7px;
+      transform-origin: top center;
+      transition: transform .15s;
+    }
+    .brazo.izq { left: -18px; }
+    .brazo.der { right: -18px; }
+
+    /* Brazos arriba mientras está en el aire */
+    .robot.en-aire .brazo.izq { transform: rotate(140deg); }
+    .robot.en-aire .brazo.der { transform: rotate(-140deg); }
+
+    /* Ojos rojos cuando choca */
+    .robot.chocado .ojo {
+      background: var(--antena);
+      box-shadow: 0 0 10px var(--antena);
+    }
+
+    .piernas {
+      display: flex;
+      justify-content: center;
+      gap: 20px;
+    }
+    .pierna {
+      width: 16px;
+      height: 30px;
+      background: var(--robot-oscuro);
+      border-radius: 0 0 6px 6px;
+    }
+
+    /* ===== OBSTÁCULOS ===== */
+    .obstaculo {
+      position: absolute;
+      bottom: 20px;
+      width: 30px;
+      background: var(--obstaculo);
+      border: 3px solid var(--obstaculo-oscuro);
+      border-radius: 4px 4px 0 0;
+    }
+
+    /* ===== MENSAJES ===== */
+    .mensaje {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: rgba(0,0,0,.35);
+      font-size: 22px;
+      text-align: center;
+      padding: 16px;
+    }
+    .mensaje.oculto { display: none; }
+    .mensaje small { font-size: 16px; opacity: .85; }
+
+    .ayuda {
+      margin-top: 20px;
+      opacity: .8;
+      text-align: center;
+    }
+    kbd {
+      background: rgba(255,255,255,.15);
+      border: 1px solid rgba(255,255,255,.4);
+      border-radius: 6px;
+      padding: 2px 10px;
+      font-family: inherit;
+    }
+
+    @keyframes parpadeo {
+      from { opacity: 1; }
+      to   { opacity: .4; }
+    }
+  </style>
+</head>
+<body>
+  <h1>¡Hola mundo! 🤖</h1>
+
+  <div class="marcador">
+    <span>Puntos: <b id="puntos">0</b></span>
+    <span>Saltos: <b id="saltos">0</b></span>
+    <span>Récord: <b id="record">0</b></span>
+  </div>
+
+  <div class="escena" id="escena">
+    <div class="sombra" id="sombra"></div>
+    <div class="robot" id="robot">
+      <div class="antena"></div>
+      <div class="cabeza">
+        <div class="ojo"></div>
+        <div class="ojo"></div>
+      </div>
+      <div class="cuerpo">
+        <div class="brazo izq"></div>
+        <div class="brazo der"></div>
+        <div class="panel"></div>
+      </div>
+      <div class="piernas">
+        <div class="pierna"></div>
+        <div class="pierna"></div>
+      </div>
+    </div>
+    <div class="suelo"></div>
+
+    <div class="mensaje" id="mensaje">
+      <span>Presiona <kbd>Espacio</kbd> para empezar</span>
+      <small>Salta las cajas naranjas</small>
+    </div>
+  </div>
+
+  <p class="ayuda"><kbd>Espacio</kbd> saltar · <kbd>M</kbd> silenciar sonido</p>
+
+  <script>
+    // ===== AJUSTES (cámbialos para probar) =====
+    const GRAVEDAD = 2400;          // px/s² — más alto = cae más rápido
+    const FUERZA_SALTO = 900;       // px/s  — más alto = salta más alto
+    const VELOCIDAD_INICIAL = 300;  // px/s  — velocidad de las cajas al inicio
+    const VELOCIDAD_MAXIMA = 600;
+    const ACELERACION = 8;          // cuánto aumenta la velocidad por segundo
+
+    // ===== ELEMENTOS =====
+    const escena  = document.getElementById('escena');
+    const robot   = document.getElementById('robot');
+    const sombra  = document.getElementById('sombra');
+    const mensaje = document.getElementById('mensaje');
+    const txtPuntos = document.getElementById('puntos');
+    const txtSaltos = document.getElementById('saltos');
+    const txtRecord = document.getElementById('record');
+
+    // ===== ESTADO =====
+    let estado = 'listo'; // 'listo' | 'jugando' | 'fin'
+    let y = 0, vy = 0;    // altura y velocidad vertical del robot
+    let aplastado = 0;    // tiempo restante del efecto de aterrizaje
+    let obstaculos = [];
+    let velocidad = VELOCIDAD_INICIAL;
+    let proximaCaja = 1;
+    let puntos = 0, saltos = 0;
+    let record = 0;
+    try { record = Number(localStorage.getItem('robot-record')) || 0; } catch (e) {}
+    txtRecord.textContent = record;
+
+    // ===== SONIDO (generado con Web Audio, sin archivos) =====
+    let audio = null;
+    let silencio = false;
+
+    function tono(frecInicio, frecFin, duracion, tipo = 'square', volumen = 0.15) {
+      if (silencio) return;
+      if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+      const t = audio.currentTime;
+      const osc = audio.createOscillator();
+      const vol = audio.createGain();
+      osc.type = tipo;
+      osc.frequency.setValueAtTime(frecInicio, t);
+      osc.frequency.exponentialRampToValueAtTime(frecFin, t + duracion);
+      vol.gain.setValueAtTime(volumen, t);
+      vol.gain.exponentialRampToValueAtTime(0.001, t + duracion);
+      osc.connect(vol).connect(audio.destination);
+      osc.start(t);
+      osc.stop(t + duracion);
+    }
+    const sonidoSalto  = () => tono(300, 700, 0.15);
+    const sonidoPunto  = () => tono(900, 1400, 0.08, 'sine', 0.2);
+    const sonidoChoque = () => tono(400, 60, 0.5, 'sawtooth', 0.2);
+
+    // ===== CONTROLES =====
+    document.addEventListener('keydown', (e) => {
+      if (e.code === 'KeyM') { silencio = !silencio; return; }
+      if (e.code !== 'Space') return;
+      e.preventDefault();
+      if (e.repeat) return; // mantener presionado no cuenta como varios saltos
+      accion();
+    });
+    escena.addEventListener('pointerdown', accion); // también funciona con clic/toque
+
+    function accion() {
+      if (estado === 'jugando') saltar();
+      else empezar();
+    }
+
+    function saltar() {
+      if (y > 0) return; // ya está en el aire
+      vy = FUERZA_SALTO;
+      saltos++;
+      txtSaltos.textContent = saltos;
+      sonidoSalto();
+    }
+
+    function empezar() {
+      obstaculos.forEach(o => o.el.remove());
+      obstaculos = [];
+      y = 0; vy = 0;
+      velocidad = VELOCIDAD_INICIAL;
+      proximaCaja = 1;
+      puntos = 0; saltos = 0;
+      txtPuntos.textContent = 0;
+      txtSaltos.textContent = 0;
+      robot.classList.remove('chocado');
+      mensaje.classList.add('oculto');
+      estado = 'jugando';
+    }
+
+    function terminar() {
+      estado = 'fin';
+      robot.classList.add('chocado');
+      sonidoChoque();
+      let nuevoRecord = false;
+      if (puntos > record) {
+        record = puntos;
+        nuevoRecord = true;
+        txtRecord.textContent = record;
+        try { localStorage.setItem('robot-record', record); } catch (e) {}
+      }
+      mensaje.innerHTML = `
+        <span>💥 ¡Chocaste! Puntos: ${puntos}</span>
+        ${nuevoRecord ? '<small>🏆 ¡Nuevo récord!</small>' : ''}
+        <small>Presiona <kbd>Espacio</kbd> para jugar otra vez</small>`;
+      mensaje.classList.remove('oculto');
+    }
+
+    function crearCaja() {
+      const el = document.createElement('div');
+      el.className = 'obstaculo';
+      const alto = 30 + Math.random() * 35; // entre 30 y 65 px
+      el.style.height = alto + 'px';
+      escena.appendChild(el);
+      obstaculos.push({ el, x: escena.clientWidth, pasado: false });
+    }
+
+    // ¿Se tocan dos rectángulos? (con un margen para que sea justo)
+    function chocan(a, b, margen = 12) {
+      return a.left + margen < b.right &&
+             a.right - margen > b.left &&
+             a.top + margen < b.bottom &&
+             a.bottom > b.top + 4;
+    }
+
+    // ===== BUCLE DEL JUEGO =====
+    let ultimo = performance.now();
+    function bucle(ahora) {
+      const dt = Math.min((ahora - ultimo) / 1000, 0.05);
+      ultimo = ahora;
+
+      if (estado === 'jugando') {
+        // Física del salto
+        if (y > 0 || vy > 0) {
+          vy -= GRAVEDAD * dt;
+          y += vy * dt;
+          if (y <= 0) { y = 0; vy = 0; aplastado = 0.1; }
+        }
+
+        // Velocidad aumenta con el tiempo
+        velocidad = Math.min(VELOCIDAD_MAXIMA, velocidad + ACELERACION * dt);
+
+        // Crear cajas nuevas
+        proximaCaja -= dt;
+        if (proximaCaja <= 0) {
+          crearCaja();
+          proximaCaja = (0.9 + Math.random() * 1.3) * (VELOCIDAD_INICIAL / velocidad) + 0.5;
+        }
+
+        // Mover cajas, contar puntos y detectar choques
+        const rRobot = robot.getBoundingClientRect();
+        for (const o of obstaculos) {
+          o.x -= velocidad * dt;
+          o.el.style.left = o.x + 'px';
+          const rCaja = o.el.getBoundingClientRect();
+          if (!o.pasado && rCaja.right < rRobot.left) {
+            o.pasado = true;
+            puntos++;
+            txtPuntos.textContent = puntos;
+            sonidoPunto();
+          }
+          if (chocan(rRobot, rCaja)) { terminar(); break; }
+        }
+        // Borrar cajas que ya salieron de la pantalla
+        obstaculos = obstaculos.filter(o => {
+          if (o.x < -50) { o.el.remove(); return false; }
+          return true;
+        });
+      }
+
+      // Dibujar robot (sube con y, se aplasta al aterrizar)
+      aplastado = Math.max(0, aplastado - dt);
+      const escala = aplastado > 0 ? 'scale(1.1, .9)' : 'scale(1, 1)';
+      robot.style.transform = `translateY(${-y}px) ${escala}`;
+      robot.classList.toggle('en-aire', y > 0);
+
+      // La sombra se achica cuando el robot sube
+      const s = Math.max(0.4, 1 - y / 250);
+      sombra.style.transform = `scale(${s})`;
+      sombra.style.opacity = 0.35 * s;
+
+      requestAnimationFrame(bucle);
+    }
+    requestAnimationFrame(bucle);
+  </script>
+</body>
+</html>
